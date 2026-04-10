@@ -1,0 +1,2 @@
+flask>=2.3.0
+flask-swagger-ui>=4.11.1
