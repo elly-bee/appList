@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task List Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>Task list</h1>
+                <p class="subtitle">Collaborative project management</p>
+            </div>
+            <button class="btn-primary" onclick="showAddTask()">+ Add task</button>
+        </div>
+
+        <div class="api-config">
+            <label>API URL:</label>
+            <input type="text" id="api-url" value="http://localhost:5001/api">
+            <button onclick="checkApiConnection()">Connect</button>
+            <span class="api-status disconnected" id="api-status">
+                <span class="dot"></span>
+                <span id="status-text">Disconnected</span>
+            </span>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card"><p class="stat-label">Total tasks</p><p class="stat-value" id="stat-total">0</p></div>
+            <div class="stat-card"><p class="stat-label">Completed</p><p class="stat-value success" id="stat-done">0</p></div>
+            <div class="stat-card"><p class="stat-label">In progress</p><p class="stat-value info" id="stat-pending">0</p></div>
+            <div class="stat-card"><p class="stat-label">Overdue</p><p class="stat-value danger" id="stat-overdue">0</p></div>
+        </div>
+
+        <div class="filters">
+            <input type="text" id="search" placeholder="Search tasks..." oninput="filterTasks()">
+            <select id="filter-priority" onchange="filterTasks()">
+                <option value="">All priorities</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+            </select>
+            <select id="filter-category" onchange="filterTasks()">
+                <option value="">All categories</option>
+                <option value="work">Work</option>
+                <option value="personal">Personal</option>
+                <option value="shopping">Shopping</option>
+                <option value="health">Health</option>
+            </select>
+            <select id="filter-status" onchange="filterTasks()">
+                <option value="">All status</option>
+                <option value="pending">Pending</option>
+                <option value="completed">Completed</option>
+                <option value="overdue">Overdue</option>
+            </select>
+        </div>
+
+        <div id="task-list"><div class="empty-state">Connect to API to load tasks</div></div>
+    </div>
+
+    <div class="modal-overlay" id="modal-overlay" onclick="hideAddTask()"></div>
+
+    <div class="modal" id="add-task-modal">
+        <h2>Add new task</h2>
+        <div class="form-group"><label>Task title</label><input type="text" id="new-title" placeholder="What needs to be done?"></div>
+        <div class="form-group"><label>Description (optional)</label><textarea id="new-desc" placeholder="Add details..." rows="2"></textarea></div>
+        <div class="form-row">
+            <div class="form-group"><label>Due date</label><input type="date" id="new-due"></div>
+            <div class="form-group"><label>Priority</label><select id="new-priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></div>
+        </div>
+        <div class="form-group"><label>Category</label><select id="new-category"><option value="work">Work</option><option value="personal">Personal</option><option value="shopping">Shopping</option><option value="health">Health</option></select></div>
+        <div class="error-box" id="add-error"></div>
+        <div class="modal-actions"><button onclick="hideAddTask()">Cancel</button><button class="btn-primary" onclick="addTask()" id="btn-add-task">Create task</button></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
