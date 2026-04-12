@@ -2,7 +2,7 @@ from flask import Flask, request, jsonify
 from functools import wraps
 from datetime import datetime
 from flasgger import Swagger
-import uuid
+import random
 import re
 
 app = Flask(__name__)
@@ -36,7 +36,7 @@ swagger_template = {
         "Student": {
             "type": "object",
             "properties": {
-                "id": {"type": "string", "example": "550e8400-e29b-41d4-a716-446655440001"},
+                "id": {"type": "string", "example": "1001"},
                 "name": {"type": "string", "example": "Alice Banda"},
                 "email": {"type": "string", "example": "alice.banda@university.edu"},
                 "grades": {
@@ -79,16 +79,16 @@ def handle_options(student_id=None):
 # IN-MEMORY DATABASE
 
 students_db = {
-    "550e8400-e29b-41d4-a716-446655440001": {
-        "id": "550e8400-e29b-41d4-a716-446655440001",
+    "1001": {
+        "id": "1001",
         "name": "Alice Banda",
         "email": "alice.banda@university.edu",
         "grades": {"Mathematics": 92, "Physics": 88, "Chemistry": 95},
         "created_at": "2025-01-15T10:30:00Z",
         "updated_at": "2025-01-15T10:30:00Z"
     },
-    "550e8400-e29b-41d4-a716-446655440002": {
-        "id": "550e8400-e29b-41d4-a716-446655440002",
+    "1002": {
+        "id": "1002",
         "name": "Bob Bwalya",
         "email": "bob.bwalya@university.edu",
         "grades": {"Mathematics": 78, "English": 85, "History": 82},
@@ -174,7 +174,7 @@ class Validator:
     """Input validation utilities"""
     
     EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
-    UUID_REGEX = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
+    ID_REGEX = re.compile(r'^\d{4}$')
     
     @classmethod
     def validate_email(cls, email):
@@ -237,10 +237,10 @@ class Validator:
     
     @classmethod
     def validate_uuid(cls, value, field_name="id"):
-        """Validate UUID format"""
-        if not value or not cls.UUID_REGEX.match(str(value)):
-            raise ValidationError(f"Invalid {field_name}", {field_name: "Must be a valid UUID"})
-        return str(value).lower()
+        """Validate 4-digit ID format"""
+        if not value or not cls.ID_REGEX.match(str(value)):
+            raise ValidationError(f"Invalid {field_name}", {field_name: "Must be a 4-digit number"})
+        return str(value)
     
     @classmethod
     def validate_subject(cls, subject):
@@ -428,7 +428,10 @@ def create_student():
     check_email_unique(email)
     
     # Create student
-    student_id = str(uuid.uuid4())
+    used_ids = set(students_db.keys())
+    student_id = str(random.randint(1000, 9999))
+    while student_id in used_ids:
+        student_id = str(random.randint(1000, 9999))
     now = datetime.utcnow().isoformat() + "Z"
     
     student = {
