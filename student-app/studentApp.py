@@ -1,10 +1,65 @@
 from flask import Flask, request, jsonify
 from functools import wraps
 from datetime import datetime
+from flasgger import Swagger
 import uuid
 import re
 
 app = Flask(__name__)
+
+swagger_config = {
+    "headers": [],
+    "specs": [
+        {
+            "endpoint": "apispec",
+            "route": "/apispec.json",
+            "rule_filter": lambda rule: True,
+            "model_filter": lambda tag: True,
+        }
+    ],
+    "static_url_path": "/flasgger_static",
+    "swagger_ui": True,
+    "specs_route": "/apidocs",
+}
+
+swagger_template = {
+    "info": {
+        "title": "Student Grades API",
+        "description": "API for managing students and their grades",
+        "version": "1.0.0",
+    },
+    "basePath": "/",
+    "schemes": ["http"],
+    "consumes": ["application/json"],
+    "produces": ["application/json"],
+    "definitions": {
+        "Student": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string", "example": "550e8400-e29b-41d4-a716-446655440001"},
+                "name": {"type": "string", "example": "Alice Banda"},
+                "email": {"type": "string", "example": "alice.banda@university.edu"},
+                "grades": {
+                    "type": "object",
+                    "additionalProperties": {"type": "number"},
+                    "example": {"Mathematics": 92, "Physics": 88}
+                },
+                "average": {"type": "number", "example": 90.0},
+                "created_at": {"type": "string", "example": "2025-01-15T10:30:00Z"},
+                "updated_at": {"type": "string", "example": "2025-01-15T10:30:00Z"}
+            }
+        },
+        "Error": {
+            "type": "object",
+            "properties": {
+                "success": {"type": "boolean", "example": False},
+                "error": {"type": "string", "example": "Resource not found"}
+            }
+        }
+    }
+}
+
+swagger = Swagger(app, config=swagger_config, template=swagger_template)
 
 @app.after_request
 def after_request(response):
@@ -236,6 +291,43 @@ def check_email_unique(email, exclude_id=None):
 
 @app.route('/api/v1/students', methods=['GET'])
 def list_students():
+    """
+    List all students
+    ---
+    tags:
+      - Students
+    parameters:
+      - name: min_grade
+        in: query
+        type: number
+        required: false
+        description: Filter students with average grade >= this value (0–100)
+      - name: subject
+        in: query
+        type: string
+        required: false
+        description: Filter students who have a grade in this subject
+    responses:
+      200:
+        description: List of students
+        schema:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            count:
+              type: integer
+              example: 2
+            data:
+              type: array
+              items:
+                $ref: '#/definitions/Student'
+      400:
+        description: Validation error
+        schema:
+          $ref: '#/definitions/Error'
+    """
     # Get query parameters
     min_grade = request.args.get('min_grade', type=float)
     subject = request.args.get('subject', type=str)
@@ -272,6 +364,57 @@ def list_students():
 
 @app.route('/api/v1/students', methods=['POST'])
 def create_student():
+    """
+    Create a new student
+    ---
+    tags:
+      - Students
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - name
+            - email
+          properties:
+            name:
+              type: string
+              example: Carol Mwale
+            email:
+              type: string
+              example: carol.mwale@university.edu
+            grades:
+              type: object
+              additionalProperties:
+                type: number
+              example:
+                Mathematics: 90
+                Physics: 85
+    responses:
+      201:
+        description: Student created
+        schema:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            message:
+              type: string
+              example: Student created successfully
+            data:
+              $ref: '#/definitions/Student'
+      400:
+        description: Validation error
+        schema:
+          $ref: '#/definitions/Error'
+      409:
+        description: Email already registered
+        schema:
+          $ref: '#/definitions/Error'
+    """
     data = request.get_json()
     if not data:
         raise ValidationError("Request body is required")
@@ -308,6 +451,37 @@ def create_student():
 
 @app.route('/api/v1/students/<student_id>', methods=['GET'])
 def get_student(student_id):
+    """
+    Get a student by ID
+    ---
+    tags:
+      - Students
+    parameters:
+      - name: student_id
+        in: path
+        type: string
+        required: true
+        description: UUID of the student
+    responses:
+      200:
+        description: Student found
+        schema:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            data:
+              $ref: '#/definitions/Student'
+      400:
+        description: Invalid UUID
+        schema:
+          $ref: '#/definitions/Error'
+      404:
+        description: Student not found
+        schema:
+          $ref: '#/definitions/Error'
+    """
     student = get_student_or_404(student_id)
     return jsonify({
         "success": True,
@@ -317,6 +491,62 @@ def get_student(student_id):
 
 @app.route('/api/v1/students/<student_id>', methods=['PUT'])
 def update_student(student_id):
+    """
+    Update a student
+    ---
+    tags:
+      - Students
+    parameters:
+      - name: student_id
+        in: path
+        type: string
+        required: true
+        description: UUID of the student
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          properties:
+            name:
+              type: string
+              example: Alice Banda
+            email:
+              type: string
+              example: alice.banda@university.edu
+            grades:
+              type: object
+              additionalProperties:
+                type: number
+              example:
+                Mathematics: 95
+    responses:
+      200:
+        description: Student updated
+        schema:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            message:
+              type: string
+              example: Student updated successfully
+            data:
+              $ref: '#/definitions/Student'
+      400:
+        description: Validation error
+        schema:
+          $ref: '#/definitions/Error'
+      404:
+        description: Student not found
+        schema:
+          $ref: '#/definitions/Error'
+      409:
+        description: Email already registered
+        schema:
+          $ref: '#/definitions/Error'
+    """
     student = get_student_or_404(student_id)
     data = request.get_json()
     
@@ -346,6 +576,38 @@ def update_student(student_id):
 
 @app.route('/api/v1/students/<student_id>', methods=['DELETE'])
 def delete_student(student_id):
+    """
+    Delete a student
+    ---
+    tags:
+      - Students
+    parameters:
+      - name: student_id
+        in: path
+        type: string
+        required: true
+        description: UUID of the student
+    responses:
+      200:
+        description: Student deleted
+        schema:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            message:
+              type: string
+              example: Student 'Alice Banda' deleted successfully
+      400:
+        description: Invalid UUID
+        schema:
+          $ref: '#/definitions/Error'
+      404:
+        description: Student not found
+        schema:
+          $ref: '#/definitions/Error'
+    """
     student = get_student_or_404(student_id)
     del students_db[student_id]
     
@@ -357,6 +619,55 @@ def delete_student(student_id):
 
 @app.route('/api/v1/students/<student_id>/grades', methods=['POST'])
 def add_grade(student_id):
+    """
+    Add or update a grade for a student
+    ---
+    tags:
+      - Grades
+    parameters:
+      - name: student_id
+        in: path
+        type: string
+        required: true
+        description: UUID of the student
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - subject
+            - grade
+          properties:
+            subject:
+              type: string
+              example: Biology
+            grade:
+              type: number
+              example: 88
+    responses:
+      201:
+        description: Grade added or updated
+        schema:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            message:
+              type: string
+              example: Grade for 'Biology' added/updated successfully
+            data:
+              $ref: '#/definitions/Student'
+      400:
+        description: Validation error
+        schema:
+          $ref: '#/definitions/Error'
+      404:
+        description: Student not found
+        schema:
+          $ref: '#/definitions/Error'
+    """
     student = get_student_or_404(student_id)
     data = request.get_json()
     
@@ -381,7 +692,24 @@ def add_grade(student_id):
 
 @app.route('/health', methods=['GET'])
 def health_check():
-    """Health check endpoint"""
+    """
+    Health check
+    ---
+    tags:
+      - System
+    responses:
+      200:
+        description: API is healthy
+        schema:
+          type: object
+          properties:
+            status:
+              type: string
+              example: healthy
+            timestamp:
+              type: string
+              example: "2025-01-15T10:30:00Z"
+    """
     return jsonify({
         "status": "healthy",
         "timestamp": datetime.utcnow().isoformat() + "Z"
